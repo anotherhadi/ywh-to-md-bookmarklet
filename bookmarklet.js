@@ -196,6 +196,8 @@
   const USER_PLACEHOLDER =
     /(?:<|\{\{?|\[|#)[^<>{}[\]#]*?(?:user[\s_-]*name|pseudo|nickname|handle)[^<>{}[\]#]*?(?:>|\}\}?|\]|#)/gi;
 
+  const LIST_FIELDS = new Set(["scope", "outscope"]);
+
   const squashText = el => el?.textContent.replace(/\s+/g, " ").trim() ?? "";
 
   // "www.example.(fr|de)" -> ["www.example.fr", "www.example.de"]
@@ -238,6 +240,26 @@
     return [...new Set(hosts)];
   };
 
+  // Out-of-scope entries: one per <li>/<p>/line. Keep only entries that start with a host
+  // and target the whole host (entries with a path like "https://x.com/reblog" are skipped).
+  const outOfScopeHosts = () => {
+    const heading = [...document.querySelectorAll("#program-description-section h3")].find(h => /out of scope/i.test(h.textContent));
+    const block = heading?.parentElement;
+    if (!block) return [];
+    const clone = block.cloneNode(true);
+    clone.querySelector("h3")?.remove();
+    clone.querySelectorAll("br").forEach(br => br.replaceWith("\n"));
+    const leaves = [...clone.querySelectorAll("li, p, div")].filter(el => !el.querySelector("li, p, div"));
+    const lines = (leaves.length ? leaves : [clone]).flatMap(el => el.textContent.split("\n"));
+    const hosts = lines.flatMap(line => {
+      const token = line.trim().replace(/^[-*•]\s+/, "").split(/\s+/)[0].replace(/[,;:]+$/, "");
+      const bare = token.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+      if (/[/?#]/.test(bare.replace(/\/$/, ""))) return [];
+      return toHosts(token);
+    });
+    return [...new Set(hosts)];
+  };
+
   const rateLimit = text => {
     const patterns = [
       /(\d+)\s*(?:requests?|requêtes?|req|rq)s?\s*(?:\/|per|par)\s*(?:seconde?|sec|s)\b/i,
@@ -274,6 +296,7 @@
       values: {
         program,
         scope: scopeHosts().join(","),
+        outscope: outOfScopeHosts().join(","),
         ratelimit: rate ?? "",
         useragent: ua ? `-${ua.replace(/^-+/, "")}` : "",
       },
@@ -286,6 +309,7 @@
     const q = k => `"${shellEscape(v[k])}"`;
     return `export program=${q("program")}
 export scope=${q("scope")}
+export outscope=${q("outscope")}
 export ratelimit=${q("ratelimit")}
 export useragent=${q("useragent")}
 `;
@@ -327,17 +351,17 @@ export useragent=${q("useragent")}
     form.style.cssText = "display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;padding:12px 14px;border-bottom:1px solid #333";
 
     const inputs = {};
-    for (const name of ["program", "scope", "ratelimit", "useragent"]) {
+    for (const name of ["program", "scope", "outscope", "ratelimit", "useragent"]) {
       const label = document.createElement("label");
       label.textContent = name;
       label.style.cssText = "font-family:ui-monospace,monospace;color:#aaa";
-      const field = document.createElement(name === "scope" ? "textarea" : "input");
+      const field = document.createElement(LIST_FIELDS.has(name) ? "textarea" : "input");
       field.value = values[name];
       field.spellcheck = false;
       field.style.cssText = "width:100%;box-sizing:border-box;padding:5px 8px;background:#262932;color:inherit;border:1px solid #3a3d47;border-radius:6px;font:12px ui-monospace,monospace;resize:vertical";
-      if (name === "scope") field.rows = 3;
+      if (LIST_FIELDS.has(name)) field.rows = 3;
       field.addEventListener("input", () => {
-        values[name] = name === "scope" ? field.value.replace(/[\s,]+/g, ",").replace(/^,|,$/g, "") : field.value.trim();
+        values[name] = LIST_FIELDS.has(name) ? field.value.replace(/[\s,]+/g, ",").replace(/^,|,$/g, "") : field.value.trim();
         localStorage.setItem(key, JSON.stringify(values));
         update();
       });
