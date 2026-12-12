@@ -182,7 +182,7 @@
 
   // ---- .envrc generator ----
   const ENVRC_ID = "ywh-envrc-overlay";
-  const STORAGE_PREFIX = "ywh-envrc:";
+  const STORAGE_PREFIX = "ywh-envrc2:";
   const NON_WEB_HOSTS = new Set([
     "github.com",
     "gitlab.com",
@@ -196,7 +196,7 @@
   const USER_PLACEHOLDER =
     /(?:<|\{\{?|\[|#)[^<>{}[\]#]*?(?:user[\s_-]*name|pseudo|nickname|handle)[^<>{}[\]#]*?(?:>|\}\}?|\]|#)/gi;
 
-  const LIST_FIELDS = new Set(["scope", "outscope"]);
+  const LIST_FIELDS = new Set(["SCOPE", "OUT_OF_SCOPE"]);
 
   const squashText = el => el?.textContent.replace(/\s+/g, " ").trim() ?? "";
 
@@ -294,11 +294,11 @@
     const ua = requiredUserAgent(user);
     return {
       values: {
-        program,
-        scope: scopeHosts().join(","),
-        outscope: outOfScopeHosts().join(","),
-        ratelimit: rate ?? "",
-        useragent: ua ? `-${ua.replace(/^-+/, "")}` : "",
+        PROGRAM: program,
+        SCOPE: scopeHosts().join(","),
+        OUT_OF_SCOPE: outOfScopeHosts().join(","),
+        RATE_LIMIT: rate ?? "",
+        USER_AGENT_SUFFIX: ua ? `-${ua.replace(/^-+/, "")}` : "",
       },
     };
   };
@@ -307,11 +307,11 @@
 
   const renderEnvrc = v => {
     const q = k => `"${shellEscape(v[k])}"`;
-    return `export program=${q("program")}
-export scope=${q("scope")}
-export outscope=${q("outscope")}
-export ratelimit=${q("ratelimit")}
-export useragent=${q("useragent")}
+    return `export PROGRAM=${q("PROGRAM")}
+export SCOPE=${q("SCOPE")}
+export OUT_OF_SCOPE=${q("OUT_OF_SCOPE")}
+export RATE_LIMIT=${q("RATE_LIMIT")}
+export USER_AGENT_SUFFIX=${q("USER_AGENT_SUFFIX")}
 `;
   };
 
@@ -351,7 +351,7 @@ export useragent=${q("useragent")}
     form.style.cssText = "display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;padding:12px 14px;border-bottom:1px solid #333";
 
     const inputs = {};
-    for (const name of ["program", "scope", "outscope", "ratelimit", "useragent"]) {
+    for (const name of ["PROGRAM", "SCOPE", "OUT_OF_SCOPE", "RATE_LIMIT", "USER_AGENT_SUFFIX"]) {
       const label = document.createElement("label");
       label.textContent = name;
       label.style.cssText = "font-family:ui-monospace,monospace;color:#aaa";
@@ -404,7 +404,7 @@ export useragent=${q("useragent")}
     const download = makeButton("Download", () => {
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([output], { type: "text/plain" }));
-      link.download = `envrc-${values.program.replace(/[^\w.-]+/g, "-") || slug}.txt`;
+      link.download = `envrc-${values.PROGRAM.replace(/[^\w.-]+/g, "-") || slug}.txt`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     });
